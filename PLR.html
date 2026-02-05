@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Simulação de PLR 2026</title>
+
+<style>
+  :root {
+    --primary: #007E7A;
+    --text: #222;
+    --muted: #666;
+    --bg: #fff;
+    --border: #D6E7E6;
+    --input-bg: #fff;
+    --input-ro: #f2f4f5;
+    --radius: 12px;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 24px;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+
+  h1 {
+    margin: 0 0 4px;
+    color: var(--primary);
+    font-size: clamp(1.25rem, 1rem + 1vw, 1.8rem);
+    letter-spacing: .2px;
+  }
+  h2 {
+    margin: 0 0 16px;
+    color: #333;
+    font-size: clamp(1rem, .9rem + .4vw, 1.2rem);
+    font-weight: 500;
+  }
+
+  .card {
+    max-width: 720px;
+    padding: 18px 16px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--bg);
+    box-shadow: 0 1px 0 rgba(0,0,0,.02);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  label {
+    display: inline-block;
+    font-weight: 600;
+    font-size: 0.95rem;
+    margin-bottom: 6px;
+  }
+
+  .hint {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: -6px;
+    margin-bottom: 6px;
+  }
+
+  input[type="text"],
+  input[type="number"] {
+    width: 100%;
+    appearance: none;
+    -moz-appearance: textfield;
+    padding: 10px 12px;
+    font-size: 1rem;
+    border: 1px solid #cdd5d7;
+    border-radius: 10px;
+    background: var(--input-bg);
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+  input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(0,126,122,.12);
+  }
+  input[readonly] {
+    background: var(--input-ro);
+    font-weight: 700;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  @media (min-width: 560px) {
+    .row.two { grid-template-columns: 1fr 1fr; }
+  }
+
+  .footer {
+    max-width: 720px;
+    font-size: 0.9rem;
+    color: var(--muted);
+    margin-top: 14px;
+  }
+
+  .divider {
+    height: 1px; background: var(--border); margin: 8px 0 4px;
+  }
+</style>
+
+<script>
+// =====================
+// Utilitários de número
+// =====================
+const fmtBR2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function formatarBR(valor, casas = 2) {
+  const fmt = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  return fmt.format(isFinite(valor) ? valor : 0);
+}
+function parseBR(texto) {
+  if (!texto) return 0;
+  return parseFloat(
+    String(texto).replace(/\s/g,'').replace(/\./g,'').replace(',', '.')
+  ) || 0;
+}
+
+// Restringe a digitação a dígitos e vírgula
+function apenasNumeroVirgula(e) {
+  const v = e.target.value;
+  const limpo = v.replace(/[^\d,]/g, '');
+  if (limpo !== v) e.target.value = limpo;
+}
+
+// Formata no blur mantendo a edição fácil no focus
+function formatarNoBlur(el, casas = 2) {
+  el.addEventListener('blur', () => {
+    const n = parseBR(el.value);
+    el.value = formatarBR(n, casas);
+    calcular();
+  });
+  el.addEventListener('focus', () => {
+    // mostra valor "cru" com vírgula para facilitar ajustes
+    const n = parseBR(el.value);
+    // Mantém vírgula como separador decimal
+    el.value = String(n).replace('.', ',');
+  });
+}
+
+// =====================
+// Cálculo de PLR (PLR 2026 - resultados 2025)
+// =====================
+function calcular() {
+  const salario = parseBR(document.getElementById('salario').value);
+  let target   = parseBR(document.getElementById('target').value);
+  let metas    = parseBR(document.getElementById('metas').value);
+  let meses    = parseInt(document.getElementById('meses').value, 10);
+
+  // Sanitizações leves
+  if (!isFinite(target) || target < 0) target = 0;
+  if (!isFinite(metas)  || metas  < 0) metas  = 0;
+  if (!isFinite(meses)) meses = 12;
+
+  // Regra: teto do painel de metas = 1,5
+  if (metas > 1.5) {
+    metas = 1.5;
+    document.getElementById('metas').value = formatarBR(metas);
+  }
+
+  // Meses no intervalo 1..12
+  if (meses < 1)  meses = 1;
+  if (meses > 12) meses = 12;
+  document.getElementById('meses').value = String(meses);
+
+  // Número de salários
+  const numeroSalarios = target * metas * (meses / 12);
+
+  // Valor Total Bruto
+  const totalBruto = salario * numeroSalarios;
+
+  // IRPF exclusivo PLR (tabela usada no seu código)
+  // Observação: atualize as faixas e deduções se houver mudança normativa.
+  let ir = 0;
+  if      (totalBruto <=  7405.00) ir = 0;
+  else if (totalBruto <= 11040.00) ir = (totalBruto * 0.075) -  555.38;
+  else if (totalBruto <= 14760.00) ir = (totalBruto * 0.15 ) - 1412.00;
+  else if (totalBruto <= 18380.00) ir = (totalBruto * 0.225) - 2669.80;
+  else                              ir = (totalBruto * 0.275) - 3817.80;
+
+  if (ir < 0) ir = 0;
+
+  const liquido = totalBruto - ir;
+
+  // Saídas
+  document.getElementById('numSalarios').value = formatarBR(numeroSalarios);
+  document.getElementById('totalBruto').value  = formatarBR(totalBruto);
+  document.getElementById('irpf').value        = formatarBR(ir);
+  document.getElementById('liquido').value     = formatarBR(liquido);
+}
+
+// Inicialização
+document.addEventListener('DOMContentLoaded', () => {
+  const salario = document.getElementById('salario');
+  const target  = document.getElementById('target');
+  const metas   = document.getElementById('metas');
+
+  // Restringe caracteres
+  [salario, target, metas].forEach(el => el.addEventListener('input', apenasNumeroVirgula));
+  // Formatação on-blur
+  formatarNoBlur(salario);
+  formatarNoBlur(target);
+  formatarNoBlur(metas);
+
+  // Recalcula em qualquer alteração
+  ['input', 'change'].forEach(evt => {
+    salario.addEventListener(evt, calcular);
+    target.addEventListener(evt, calcular);
+    metas.addEventListener(evt, calcular);
+    document.getElementById('meses').addEventListener(evt, calcular);
+  });
+
+  // Valores padrão
+  if (!target.value) target.value = '4,67';
+  if (!document.getElementById('meses').value) document.getElementById('meses').value = '12';
+
+  // Primeira execução
+  calcular();
+});
+</script>
+</head>
+
+<body>
+  <h1>Simulação de PLR 2026</h1>
+  <h2>Pagamento referente aos resultados do ano de 2025</h2>
+
+  <section class="card">
+    <div class="grid">
+      <div>
+        <label for="salario">SALÁRIO</label>
+        <input id="salario" type="text" inputmode="decimal" placeholder="0,00" aria-describedby="hint-salario" />
+        <div id="hint-salario" class="hint">Use vírgula como separador decimal.</div>
+      </div>
+
+      <div>
+        <label for="target">TARGET</label>
+        <input id="target" type="text" inputmode="decimal" value="4,67" aria-describedby="hint-target" />
+        <div id="hint-target" class="hint">* Valor definido em acordo coletivo específico.</div>
+      </div>
+
+      <div>
+        <label for="metas">PAINEL DE METAS</label>
+        <input id="metas" type="text" inputmode="decimal" placeholder="0,00" aria-describedby="hint-metas" />
+        <div id="hint-metas" class="hint">* Valor máximo permitido: 1,5</div>
+      </div>
+
+      <div class="row two">
+        <div>
+          <label for="meses">MESES</label>
+          <input id="meses" type="number" min="1" max="12" value="12" />
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div>
+        <label for="numSalarios">NÚMERO DE SALÁRIOS</label>
+        <input id="numSalarios" type="text" readonly />
+      </div>
+
+      <div class="row two">
+        <div>
+          <label for="totalBruto">VALOR TOTAL BRUTO</label>
+          <input id="totalBruto" type="text" readonly />
+        </div>
+        <div>
+          <label for="irpf">IRPF</label>
+          <input id="irpf" type="text" readonly />
+        </div>
+      </div>
+
+      <div>
+        <label for="liquido">VALOR LÍQUIDO</label>
+        <input id="liquido" type="text" readonly />
+      </div>
+    </div>
+  </section>
+
+  <div class="footer">
+    <b>Nota:</b> Estes valores são aproximados e podem sofrer variações.<br><br>
+    <b>Fontes para tributação exclusiva sobre PLR (referência normativa):</b><br>
+    - Receita Federal do Brasil – Tabela exclusiva de PLR<br>
+    - Instrução Normativa RFB nº 1.500/2014 (e atualizações)<br>
+    <span class="hint">Mantenha as faixas/deduções atualizadas caso haja alterações legais.</span>
+  </div>
+</body>
+</html>
